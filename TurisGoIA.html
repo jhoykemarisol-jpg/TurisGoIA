@@ -1,0 +1,1360 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TurisGo IA - Descubre, explora y disfruta de la Selva Central</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome para iconografía clara -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Leaflet CSS & JS para el Mapa Interactivo -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        petrol: {
+                            50: '#eef7f6',
+                            100: '#d4ece9',
+                            500: '#0f766e',
+                            700: '#065f5b',
+                            800: '#044744',
+                            900: '#022c2a',
+                        },
+                        amberwarm: '#f4b459'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Estilos personalizados para accesibilidad y transiciones suaves */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f7f6;
+            color: #1e293b;
+            overflow-x: hidden;
+        }
+        body.high-contrast {
+            background-color: #000000 !important;
+            color: #ffffff !important;
+        }
+        body.high-contrast .bg-white,
+        body.high-contrast .bg-petrol-50,
+        body.high-contrast .bg-slate-50 {
+            background-color: #121212 !important;
+            color: #ffffff !important;
+            border-color: #f4b459 !important;
+        }
+        body.high-contrast .text-slate-600,
+        body.high-contrast .text-slate-700,
+        body.high-contrast .text-slate-500 {
+            color: #e2e8f0 !important;
+        }
+        body.large-text {
+            font-size: 1.15rem;
+        }
+        .tab-active {
+            background-color: #065f5b;
+            color: white;
+            box-shadow: 0 4px 10px rgba(6, 95, 91, 0.25);
+        }
+        .fade-in {
+            animation: fadeIn 0.35s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        #map-container {
+            height: 360px;
+            width: 100%;
+            z-index: 10;
+        }
+        /* Scrollbar discreta */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #0f766e;
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- BARRA DE ACCESIBILIDAD Y CONECTIVIDAD SUPERIOR -->
+    <div class="bg-petrol-900 text-white text-xs sm:text-sm py-2 px-4 flex flex-wrap justify-between items-center gap-2">
+        <div class="flex items-center gap-3">
+            <span class="inline-flex items-center gap-1.5 bg-petrol-800 px-2.5 py-1 rounded-full text-emerald-300 font-medium">
+                <i class="fa-solid fa-wifi"></i> <span id="offline-status">Modo Conectado • Catálogo MINCETUR Verificado</span>
+            </span>
+        </div>
+        <div class="flex items-center gap-2" role="region" aria-label="Opciones de Accesibilidad">
+            <span class="hidden md:inline text-petrol-100 mr-1"><i class="fa-solid fa-universal-access"></i> Accesibilidad:</span>
+            <button onclick="toggleTextSize()" class="bg-petrol-800 hover:bg-petrol-700 px-3 py-1 rounded-lg font-semibold transition flex items-center gap-1" title="Aumentar tamaño de letra">
+                <i class="fa-solid fa-text-height"></i> <span>A+</span>
+            </button>
+            <button onclick="toggleContrast()" class="bg-petrol-800 hover:bg-petrol-700 px-3 py-1 rounded-lg font-semibold transition flex items-center gap-1" title="Modo Alto Contraste">
+                <i class="fa-solid fa-circle-half-stroke"></i> <span>Contraste</span>
+            </button>
+            <button onclick="readCurrentScreen()" class="bg-amberwarm text-petrol-900 hover:opacity-90 px-3 py-1 rounded-lg font-bold transition flex items-center gap-1" title="Lectura en voz alta">
+                <i class="fa-solid fa-volume-high"></i> <span class="hidden sm:inline">Escuchar</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ENCABEZADO PRINCIPAL (IDENTIDAD TURISGO IA) -->
+    <header class="bg-petrol-700 text-white shadow-lg sticky top-0 z-40">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-3 cursor-pointer" onclick="navigateTo('bienvenida')">
+                <!-- Logo SVG fiel al documento -->
+                <div class="w-11 h-11 rounded-full bg-petrol-500 border-2 border-white flex items-center justify-center shadow-md shrink-0">
+                    <svg class="w-7 h-7" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M12 44L26 20L36 36L44 25L54 44H12Z" fill="white"/>
+                        <path d="M16 49L26 42L36 47L48 37" stroke="#F4B459" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight leading-none">TurisGo <span class="text-amberwarm">IA</span></h1>
+                    <p class="text-xs text-petrol-100 mt-0.5">Descubre, explora y disfruta</p>
+                </div>
+            </div>
+
+            <!-- Botón de Planes Guardados Offline -->
+            <button onclick="openSavedPlansModal()" class="bg-petrol-800 hover:bg-petrol-900 text-white px-3.5 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 border border-petrol-500 transition shadow">
+                <i class="fa-solid fa-bookmark text-amberwarm"></i>
+                <span class="hidden sm:inline">Mis Planes</span>
+                <span id="saved-count" class="bg-amberwarm text-petrol-900 text-xs font-extrabold px-2 py-0.5 rounded-full">0</span>
+            </button>
+        </div>
+
+        <!-- NAVEGACIÓN DE LAS 6 PANTALLAS DEL FLUJO -->
+        <nav class="bg-petrol-800 border-t border-petrol-700 overflow-x-auto">
+            <div class="max-w-6xl mx-auto px-2 py-2 flex justify-between sm:justify-center gap-1.5 min-w-max">
+                <button onclick="navigateTo('bienvenida')" id="nav-bienvenida" class="nav-btn tab-active px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition">
+                    <i class="fa-solid fa-house"></i> <span>1. Bienvenida</span>
+                </button>
+                <button onclick="navigateTo('preferencias')" id="nav-preferencias" class="nav-btn text-petrol-100 hover:bg-petrol-700 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition">
+                    <i class="fa-solid fa-sliders"></i> <span>2. Preferencias</span>
+                </button>
+                <button onclick="navigateTo('catalogo')" id="nav-catalogo" class="nav-btn text-petrol-100 hover:bg-petrol-700 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition">
+                    <i class="fa-solid fa-map-location-dot"></i> <span>3. Catálogo y Mapa</span>
+                </button>
+                <button onclick="navigateTo('itinerario')" id="nav-itinerario" class="nav-btn text-petrol-100 hover:bg-petrol-700 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition">
+                    <i class="fa-solid fa-route"></i> <span>4. Itinerario IA</span>
+                </button>
+                <button onclick="navigateTo('presupuesto')" id="nav-presupuesto" class="nav-btn text-petrol-100 hover:bg-petrol-700 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition">
+                    <i class="fa-solid fa-calculator"></i> <span>5. Presupuesto</span>
+                </button>
+                <button onclick="navigateTo('asistente')" id="nav-asistente" class="nav-btn text-petrol-100 hover:bg-petrol-700 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition">
+                    <i class="fa-solid fa-robot"></i> <span>6. Asistente IA</span>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- CONTENEDOR PRINCIPAL -->
+    <main class="flex-grow max-w-6xl w-full mx-auto px-4 py-6">
+
+        <!-- ============================================================== -->
+        <!-- PANTALLA 1: BIENVENIDA CON ESLOGAN Y PRESENTACIÓN DEL CIRCUITO -->
+        <!-- ============================================================== -->
+        <section id="screen-bienvenida" class="screen-section fade-in">
+            <div class="bg-white rounded-3xl shadow-xl overflow-hidden border border-petrol-100">
+                <!-- Banner Hero con fotografía referencial y fallback -->
+                <div class="relative h-72 sm:h-96 bg-petrol-900">
+                    <img src="https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1400&q=80" 
+                         onerror="this.src='https://placehold.co/1200x500/065f5b/ffffff?text=Selva+Central+Chanchamayo+Oxapampa+Pozuzo'"
+                         alt="Paisaje natural de la Selva Central del Perú" 
+                         class="w-full h-full object-cover opacity-75">
+                    <div class="absolute inset-0 bg-gradient-to-t from-petrol-900 via-petrol-900/40 to-transparent flex flex-col justify-end p-6 sm:p-10 text-white">
+                        <span class="inline-block bg-amberwarm text-petrol-900 font-extrabold text-xs sm:text-sm px-3 py-1 rounded-full w-fit mb-3 uppercase tracking-wider shadow">
+                            Circuito Turístico Selva Central • Perú
+                        </span>
+                        <h2 class="text-3xl sm:text-5xl font-extrabold leading-tight">
+                            Bienvenido a <span class="text-amberwarm">TurisGo IA</span>
+                        </h2>
+                        <p class="text-lg sm:text-2xl font-semibold text-petrol-100 mt-2 italic">
+                            “Descubre, explora y disfruta de la Selva Central”
+                        </p>
+                        <p class="text-sm sm:text-base text-slate-200 max-w-2xl mt-2">
+                            Planifica tu recorrido inteligente por <strong>Chanchamayo, Oxapampa y Pozuzo</strong> con información oficial verificada (MINCETUR), mapa interactivo, gastronomía local, hospedajes, pasajes y presupuesto transparente.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Tarjetas de resumen del circuito -->
+                <div class="p-6 sm:p-8">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-5 mb-8">
+                        <div class="bg-petrol-50 p-5 rounded-2xl border border-petrol-100 flex items-start gap-4">
+                            <div class="bg-petrol-700 text-white p-3 rounded-xl text-xl shrink-0">
+                                <i class="fa-solid fa-water"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-petrol-900 text-lg">1. Chanchamayo</h3>
+                                <p class="text-sm text-slate-600 mt-1">Punto de partida en La Merced. Catarata Bayoz, rutas cafetaleras y biodiversidad amazónica.</p>
+                            </div>
+                        </div>
+
+                        <div class="bg-petrol-50 p-5 rounded-2xl border border-petrol-100 flex items-start gap-4">
+                            <div class="bg-petrol-700 text-white p-3 rounded-xl text-xl shrink-0">
+                                <i class="fa-solid fa-tree"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-petrol-900 text-lg">2. Oxapampa</h3>
+                                <p class="text-sm text-slate-600 mt-1">Reserva de Biósfera, Catarata Río Tigre, arquitectura de madera y productos lácteos artesanales.</p>
+                            </div>
+                        </div>
+
+                        <div class="bg-petrol-50 p-5 rounded-2xl border border-petrol-100 flex items-start gap-4">
+                            <div class="bg-petrol-700 text-white p-3 rounded-xl text-xl shrink-0">
+                                <i class="fa-solid fa-landmark"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-petrol-900 text-lg">3. Pozuzo</h3>
+                                <p class="text-sm text-slate-600 mt-1">Única colonia austro-alemana en el mundo. Plaza Los Colonos, cultura viva y gastronomía típica.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Pilares de la experiencia -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8 text-center">
+                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                            <i class="fa-solid fa-utensils text-petrol-700 text-xl mb-1"></i>
+                            <p class="text-xs sm:text-sm font-semibold">Gastronomía Local</p>
+                        </div>
+                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                            <i class="fa-solid fa-bed text-petrol-700 text-xl mb-1"></i>
+                            <p class="text-xs sm:text-sm font-semibold">Hospedaje Verificado</p>
+                        </div>
+                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                            <i class="fa-solid fa-bus text-petrol-700 text-xl mb-1"></i>
+                            <p class="text-xs sm:text-sm font-semibold">Pasajes y Entradas</p>
+                        </div>
+                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                            <i class="fa-solid fa-wheelchair text-petrol-700 text-xl mb-1"></i>
+                            <p class="text-xs sm:text-sm font-semibold">Accesibilidad Total</p>
+                        </div>
+                    </div>
+
+                    <!-- Botones de Acción Principales -->
+                    <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                        <button onclick="navigateTo('preferencias')" class="bg-petrol-700 hover:bg-petrol-800 text-white font-bold text-lg px-8 py-4 rounded-2xl shadow-lg hover:shadow-xl transition flex items-center justify-center gap-3">
+                            <i class="fa-solid fa-paper-plane text-amberwarm"></i>
+                            <span>Comenzar viaje ahora</span>
+                        </button>
+                        <button onclick="navigateTo('catalogo')" class="bg-white hover:bg-petrol-50 text-petrol-800 border-2 border-petrol-700 font-bold text-lg px-8 py-4 rounded-2xl transition flex items-center justify-center gap-3">
+                            <i class="fa-solid fa-book-open"></i>
+                            <span>Explorar Catálogo y Mapa</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================== -->
+        <!-- PANTALLA 2: PREFERENCIAS DE VIAJE Y GENERADOR DE RUTA          -->
+        <!-- ============================================================== -->
+        <section id="screen-preferencias" class="screen-section hidden fade-in">
+            <div class="bg-white rounded-3xl shadow-lg p-6 sm:p-8 border border-petrol-100 max-w-3xl mx-auto">
+                <div class="flex items-center gap-3 mb-6 border-b border-slate-100 pb-4">
+                    <div class="bg-petrol-100 text-petrol-700 p-3 rounded-2xl text-2xl">
+                        <i class="fa-solid fa-sliders"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-2xl font-extrabold text-petrol-900">Preferencias de viaje</h2>
+                        <p class="text-sm text-slate-600">Configura tu ruta por Chanchamayo, Oxapampa y Pozuzo sin registro obligatorio.</p>
+                    </div>
+                </div>
+
+                <form id="preferences-form" onsubmit="generateItinerary(event)" class="space-y-6">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                        <!-- Origen -->
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700 mb-2">
+                                <i class="fa-solid fa-location-dot text-petrol-700 mr-1"></i> Origen (Punto de partida)
+                            </label>
+                            <select id="pref-origin" class="w-full p-3.5 rounded-xl border-2 border-slate-200 focus:border-petrol-700 focus:outline-none bg-slate-50 font-medium">
+                                <option value="La Merced (Chanchamayo)">La Merced (Chanchamayo)</option>
+                                <option value="Lima (Terminal Yerbateros)">Lima (Vía Carretera Central)</option>
+                                <option value="Huancayo">Huancayo</option>
+                                <option value="Tarma">Tarma</option>
+                            </select>
+                        </div>
+
+                        <!-- Duración -->
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700 mb-2">
+                                <i class="fa-solid fa-calendar-days text-petrol-700 mr-1"></i> Duración del viaje
+                            </label>
+                            <select id="pref-days" class="w-full p-3.5 rounded-xl border-2 border-slate-200 focus:border-petrol-700 focus:outline-none bg-slate-50 font-medium">
+                                <option value="3">3 días / 2 noches (Circuito Express)</option>
+                                <option value="4" selected>4 días / 3 noches (Circuito Recomendado)</option>
+                                <option value="5">5 días / 4 noches (Experiencia Completa)</option>
+                            </select>
+                        </div>
+
+                        <!-- Presupuesto estimado por persona -->
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700 mb-2">
+                                <i class="fa-solid fa-coins text-petrol-700 mr-1"></i> Presupuesto estimado (S/ por persona)
+                            </label>
+                            <input type="number" id="pref-budget" value="650" min="250" max="5000" step="50" required
+                                   class="w-full p-3.5 rounded-xl border-2 border-slate-200 focus:border-petrol-700 focus:outline-none bg-slate-50 font-bold text-petrol-900">
+                            <p class="text-xs text-slate-500 mt-1">Referencial: S/ 650 cubre transporte, hospedaje, comidas y entradas.</p>
+                        </div>
+
+                        <!-- Número de viajeros -->
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700 mb-2">
+                                <i class="fa-solid fa-users text-petrol-700 mr-1"></i> Número de viajeros
+                            </label>
+                            <select id="pref-travelers" class="w-full p-3.5 rounded-xl border-2 border-slate-200 focus:border-petrol-700 focus:outline-none bg-slate-50 font-medium">
+                                <option value="1">1 persona (Viajero solo)</option>
+                                <option value="2" selected>2 personas (Pareja / Amigos)</option>
+                                <option value="4">4 personas (Familia)</option>
+                                <option value="6">6 personas (Grupo)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Intereses del viaje -->
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-3">
+                            Intereses del viaje (puedes elegir varios):
+                        </label>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            <label class="cursor-pointer flex items-center gap-2.5 p-3.5 rounded-xl border-2 border-petrol-700 bg-petrol-50 font-semibold text-petrol-900">
+                                <input type="checkbox" name="interest" value="Naturaleza" checked class="w-5 h-5 accent-petrol-700">
+                                <span><i class="fa-solid fa-leaf text-petrol-700"></i> Naturaleza</span>
+                            </label>
+                            <label class="cursor-pointer flex items-center gap-2.5 p-3.5 rounded-xl border-2 border-petrol-700 bg-petrol-50 font-semibold text-petrol-900">
+                                <input type="checkbox" name="interest" value="Cultura" checked class="w-5 h-5 accent-petrol-700">
+                                <span><i class="fa-solid fa-landmark text-petrol-700"></i> Cultura</span>
+                            </label>
+                            <label class="cursor-pointer flex items-center gap-2.5 p-3.5 rounded-xl border-2 border-slate-200 hover:border-petrol-500 font-semibold text-slate-700">
+                                <input type="checkbox" name="interest" value="Gastronomía" checked class="w-5 h-5 accent-petrol-700">
+                                <span><i class="fa-solid fa-utensils text-petrol-700"></i> Gastronomía</span>
+                            </label>
+                            <label class="cursor-pointer flex items-center gap-2.5 p-3.5 rounded-xl border-2 border-slate-200 hover:border-petrol-500 font-semibold text-slate-700">
+                                <input type="checkbox" name="interest" value="Aventura" class="w-5 h-5 accent-petrol-700">
+                                <span><i class="fa-solid fa-person-hiking text-petrol-700"></i> Aventura</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Accesibilidad y geolocalización opcional -->
+                    <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <label class="flex items-center gap-3 cursor-pointer">
+                            <input type="checkbox" id="pref-accessibility" class="w-5 h-5 accent-petrol-700">
+                            <span class="text-sm font-semibold text-slate-700">
+                                <i class="fa-solid fa-wheelchair text-petrol-700 mr-1"></i> Priorizar rutas con accesibilidad física y senderos de baja dificultad
+                            </span>
+                        </label>
+                    </div>
+
+                    <button type="submit" class="w-full bg-petrol-700 hover:bg-petrol-800 text-white font-extrabold text-lg py-4 rounded-2xl shadow-lg transition flex items-center justify-center gap-3">
+                        <i class="fa-solid fa-wand-magic-sparkles text-amberwarm"></i>
+                        <span>Generar ruta personalizada con IA</span>
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- ============================================================== -->
+        <!-- PANTALLA 3: CATÁLOGO DE DESTINOS, ZONAS TURÍSTICAS Y MAPA      -->
+        <!-- ============================================================== -->
+        <section id="screen-catalogo" class="screen-section hidden fade-in space-y-6">
+            <!-- Cabecera y filtros de destino -->
+            <div class="bg-white rounded-3xl shadow-md p-6 border border-petrol-100">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-petrol-700 bg-petrol-50 px-3 py-1 rounded-full">
+                            Inventario Turístico Nacional • MINCETUR
+                        </span>
+                        <h2 class="text-2xl sm:text-3xl font-extrabold text-petrol-900 mt-2">Catálogo del Circuito Selva Central</h2>
+                        <p class="text-sm text-slate-600 mt-1">Explora el contexto histórico, zonas turísticas, gastronomía, hospedaje, pasajes, entradas y accesibilidad de cada destino.</p>
+                    </div>
+                    <!-- Filtros rápidos -->
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="filterCatalog('all')" class="cat-filter-btn bg-petrol-700 text-white px-4 py-2 rounded-xl text-sm font-bold shadow">Todos</button>
+                        <button onclick="filterCatalog('chanchamayo')" class="cat-filter-btn bg-petrol-50 text-petrol-900 hover:bg-petrol-100 px-4 py-2 rounded-xl text-sm font-bold">Chanchamayo</button>
+                        <button onclick="filterCatalog('oxapampa')" class="cat-filter-btn bg-petrol-50 text-petrol-900 hover:bg-petrol-100 px-4 py-2 rounded-xl text-sm font-bold">Oxapampa</button>
+                        <button onclick="filterCatalog('pozuzo')" class="cat-filter-btn bg-petrol-50 text-petrol-900 hover:bg-petrol-100 px-4 py-2 rounded-xl text-sm font-bold">Pozuzo</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tarjetas del Catálogo (Chanchamayo, Oxapampa, Pozuzo) -->
+            <div id="catalog-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Se renderiza dinámicamente desde JavaScript -->
+            </div>
+
+            <!-- SECCIÓN DE MAPA INTERACTIVO DEL CIRCUITO -->
+            <div class="bg-white rounded-3xl shadow-md p-6 border border-petrol-100">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <div>
+                        <h3 class="text-xl font-extrabold text-petrol-900 flex items-center gap-2">
+                            <i class="fa-solid fa-map-marked-alt text-petrol-700"></i> Mapa Interactivo del Circuito
+                        </h3>
+                        <p class="text-xs sm:text-sm text-slate-600">Ruta sugerida: La Merced (Chanchamayo) → Oxapampa → Pozuzo (76.3 km desde Oxapampa, ~2h en auto).</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="focusMapLocation(-10.9575, -75.2428, 'Catarata Bayoz - Chanchamayo')" class="text-xs bg-petrol-50 hover:bg-petrol-100 text-petrol-900 font-bold px-3 py-2 rounded-lg border border-petrol-200">
+                            📍 Bayoz
+                        </button>
+                        <button onclick="focusMapLocation(-10.5841, -75.4055, 'Catarata Río Tigre - Oxapampa')" class="text-xs bg-petrol-50 hover:bg-petrol-100 text-petrol-900 font-bold px-3 py-2 rounded-lg border border-petrol-200">
+                            📍 Río Tigre
+                        </button>
+                        <button onclick="focusMapLocation(-10.0683, -75.5519, 'Plaza Los Colonos - Pozuzo')" class="text-xs bg-petrol-50 hover:bg-petrol-100 text-petrol-900 font-bold px-3 py-2 rounded-lg border border-petrol-200">
+                            📍 Pozuzo
+                        </button>
+                    </div>
+                </div>
+                <div id="map-container" class="rounded-2xl overflow-hidden border-2 border-petrol-100 shadow-inner"></div>
+            </div>
+        </section>
+
+        <!-- ============================================================== -->
+        <!-- PANTALLA 4: ITINERARIO SUGERIDO POR IA Y GUARDADO OFFLINE      -->
+        <!-- ============================================================== -->
+        <section id="screen-itinerario" class="screen-section hidden fade-in">
+            <div class="bg-white rounded-3xl shadow-lg p-6 sm:p-8 border border-petrol-100">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-5 mb-6">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full mb-2">
+                            <i class="fa-solid fa-check-circle"></i> Planificación Generada con Fichas Verificadas
+                        </span>
+                        <h2 class="text-2xl sm:text-3xl font-extrabold text-petrol-900">Itinerario Sugerido</h2>
+                        <p id="itinerary-summary-subtitle" class="text-sm text-slate-600 mt-1">
+                            Salida desde La Merced • 4 días • 2 viajeros • Presupuesto estimado: S/ 650 por persona
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="saveCurrentPlan()" class="bg-petrol-700 hover:bg-petrol-800 text-white font-bold px-5 py-3 rounded-xl shadow flex items-center gap-2 transition">
+                            <i class="fa-solid fa-download"></i> <span>Guardar Plan Sin Conexión</span>
+                        </button>
+                        <button onclick="navigateTo('presupuesto')" class="bg-amberwarm hover:opacity-90 text-petrol-900 font-bold px-5 py-3 rounded-xl shadow flex items-center gap-2 transition">
+                            <i class="fa-solid fa-coins"></i> <span>Ver Desglose de Costos</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Línea de tiempo de días -->
+                <div id="itinerary-timeline" class="space-y-6">
+                    <!-- Generado dinámicamente por JS -->
+                </div>
+
+                <!-- Aviso de responsabilidad de datos -->
+                <div class="mt-8 bg-amber-50 border-l-4 border-amberwarm p-4 rounded-r-2xl text-sm text-slate-700 flex items-start gap-3">
+                    <i class="fa-solid fa-circle-info text-amber-600 text-lg mt-0.5"></i>
+                    <div>
+                        <p class="font-bold text-slate-900">Recomendación de verificación:</p>
+                        <p>Los horarios de transporte interprovincial hacia Pozuzo y tarifas de temporada alta pueden variar según condiciones climáticas de carretera. Confirma disponibilidad con los prestadores locales incluidos en el catálogo.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================== -->
+        <!-- PANTALLA 5: CALCULADORA DE PRESUPUESTO EDITABLE                -->
+        <!-- ============================================================== -->
+        <section id="screen-presupuesto" class="screen-section hidden fade-in">
+            <div class="bg-white rounded-3xl shadow-lg p-6 sm:p-8 border border-petrol-100 max-w-4xl mx-auto">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5 mb-6">
+                    <div>
+                        <h2 class="text-2xl sm:text-3xl font-extrabold text-petrol-900 flex items-center gap-2">
+                            <i class="fa-solid fa-calculator text-petrol-700"></i> Presupuesto Estimado
+                        </h2>
+                        <p class="text-sm text-slate-600 mt-1">Edita los montos referenciales según tus preferencias de transporte, hospedaje, alimentación y entradas.</p>
+                    </div>
+                    <div class="bg-petrol-50 px-4 py-2.5 rounded-2xl border border-petrol-200 text-right">
+                        <span class="text-xs text-slate-500 block">Viajeros configurados:</span>
+                        <span id="budget-travelers-badge" class="font-extrabold text-petrol-900 text-base">2 personas</span>
+                    </div>
+                </div>
+
+                <!-- Tabla / Tarjetas Editables de Gastos -->
+                <div class="space-y-4">
+                    <!-- Pasajes / Transporte -->
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-xl bg-petrol-100 text-petrol-700 flex items-center justify-center text-lg shrink-0">
+                                <i class="fa-solid fa-bus"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-slate-900">Pasajes y Transporte Interno</h3>
+                                <p class="text-xs text-slate-500">Traslados La Merced – Oxapampa – Pozuzo – Retorno (colectivos/autos)</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 self-end sm:self-center">
+                            <span class="font-bold text-slate-500">S/</span>
+                            <input type="number" id="cost-transporte" value="200" min="0" oninput="recalculateBudget()" class="w-28 p-2.5 rounded-xl border-2 border-slate-300 focus:border-petrol-700 font-extrabold text-right text-petrol-900 bg-white">
+                        </div>
+                    </div>
+
+                    <!-- Hospedaje -->
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-xl bg-petrol-100 text-petrol-700 flex items-center justify-center text-lg shrink-0">
+                                <i class="fa-solid fa-bed"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-slate-900">Hospedaje (3 noches referenciales)</h3>
+                                <p class="text-xs text-slate-500">Alojamientos locales y eco-lodges en Chanchamayo, Oxapampa y Pozuzo</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 self-end sm:self-center">
+                            <span class="font-bold text-slate-500">S/</span>
+                            <input type="number" id="cost-hospedaje" value="180" min="0" oninput="recalculateBudget()" class="w-28 p-2.5 rounded-xl border-2 border-slate-300 focus:border-petrol-700 font-extrabold text-right text-petrol-900 bg-white">
+                        </div>
+                    </div>
+
+                    <!-- Gastronomía / Comidas -->
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-xl bg-petrol-100 text-petrol-700 flex items-center justify-center text-lg shrink-0">
+                                <i class="fa-solid fa-utensils"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-slate-900">Gastronomía y Alimentación</h3>
+                                <p class="text-xs text-slate-500">Platos típicos amazónicos, parrillas oxapampinas y gastronomía austro-alemana</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 self-end sm:self-center">
+                            <span class="font-bold text-slate-500">S/</span>
+                            <input type="number" id="cost-comidas" value="160" min="0" oninput="recalculateBudget()" class="w-28 p-2.5 rounded-xl border-2 border-slate-300 focus:border-petrol-700 font-extrabold text-right text-petrol-900 bg-white">
+                        </div>
+                    </div>
+
+                    <!-- Entradas a Atractivos -->
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-xl bg-petrol-100 text-petrol-700 flex items-center justify-center text-lg shrink-0">
+                                <i class="fa-solid fa-ticket"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-slate-900">Entradas a Zonas Turísticas</h3>
+                                <p class="text-xs text-slate-500">Ingreso a Catarata Bayoz, Catarata Río Tigre, Museo Schafferer y guiado</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 self-end sm:self-center">
+                            <span class="font-bold text-slate-500">S/</span>
+                            <input type="number" id="cost-entradas" value="40" min="0" oninput="recalculateBudget()" class="w-28 p-2.5 rounded-xl border-2 border-slate-300 focus:border-petrol-700 font-extrabold text-right text-petrol-900 bg-white">
+                        </div>
+                    </div>
+
+                    <!-- Reserva / Otros -->
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-xl bg-petrol-100 text-petrol-700 flex items-center justify-center text-lg shrink-0">
+                                <i class="fa-solid fa-shield-halved"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-slate-900">Fondo de Reserva / Souvenirs</h3>
+                                <p class="text-xs text-slate-500">Café artesanal, miel, lácteos de Oxapampa o imprevistos</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 self-end sm:self-center">
+                            <span class="font-bold text-slate-500">S/</span>
+                            <input type="number" id="cost-reserva" value="70" min="0" oninput="recalculateBudget()" class="w-28 p-2.5 rounded-xl border-2 border-slate-300 focus:border-petrol-700 font-extrabold text-right text-petrol-900 bg-white">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Totales -->
+                <div class="mt-6 bg-petrol-800 text-white rounded-2xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-lg">
+                    <div>
+                        <p class="text-petrol-100 text-sm font-medium">TOTAL ESTIMADO POR PERSONA</p>
+                        <p id="total-per-person" class="text-3xl sm:text-4xl font-extrabold text-amberwarm">S/ 650.00</p>
+                        <p id="budget-comparison-msg" class="text-xs text-emerald-300 mt-1">
+                            <i class="fa-solid fa-circle-check"></i> Dentro de tu presupuesto configurado (S/ 650)
+                        </p>
+                    </div>
+                    <div class="sm:text-right border-t sm:border-t-0 pt-3 sm:pt-0 border-petrol-700 w-full sm:w-auto">
+                        <p class="text-petrol-100 text-xs uppercase tracking-wider">Total Grupo (<span id="group-size-label">2</span> viajeros)</p>
+                        <p id="total-group" class="text-2xl font-extrabold text-white">S/ 1,300.00</p>
+                    </div>
+                </div>
+
+                <p class="text-xs text-slate-500 mt-4 text-center">
+                    <i class="fa-solid fa-info-circle"></i> Cálculo referencial editable; no constituye una cotización comercial vinculante.
+                </p>
+            </div>
+        </section>
+
+        <!-- ============================================================== -->
+        <!-- PANTALLA 6: ASISTENTE TURÍSTICO VIRTUAL IA                     -->
+        <!-- ============================================================== -->
+        <section id="screen-asistente" class="screen-section hidden fade-in">
+            <div class="bg-white rounded-3xl shadow-lg border border-petrol-100 max-w-4xl mx-auto overflow-hidden flex flex-col h-[620px]">
+                <!-- Header del Asistente -->
+                <div class="bg-petrol-700 text-white p-5 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 rounded-2xl bg-amberwarm text-petrol-900 flex items-center justify-center text-2xl shadow">
+                            <i class="fa-solid fa-robot"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-xl font-extrabold">Asistente TurisGo IA</h2>
+                            <p class="text-xs text-petrol-100">Responde usando exclusivamente el catálogo verificado MINCETUR</p>
+                        </div>
+                    </div>
+                    <span class="hidden sm:inline-block bg-petrol-800 text-xs px-3 py-1.5 rounded-full border border-petrol-500">
+                        Sin datos inventados
+                    </span>
+                </div>
+
+                <!-- Historial de Mensajes -->
+                <div id="chat-messages" class="flex-grow p-5 overflow-y-auto space-y-4 bg-slate-50">
+                    <!-- Mensaje inicial del asistente -->
+                    <div class="flex items-start gap-3">
+                        <div class="w-9 h-9 rounded-full bg-petrol-700 text-white flex items-center justify-center shrink-0 mt-1">
+                            <i class="fa-solid fa-robot text-sm"></i>
+                        </div>
+                        <div class="bg-white p-4 rounded-2xl rounded-tl-none shadow-sm border border-slate-200 max-w-xl text-sm text-slate-700 space-y-2">
+                            <p class="font-bold text-petrol-900">¡Hola! Soy tu asistente responsable de la Selva Central.</p>
+                            <p>Puedo ayudarte con información verificada sobre <strong>Chanchamayo, Oxapampa y Pozuzo</strong>: zonas turísticas, gastronomía, hospedaje, pasajes, entradas y accesibilidad.</p>
+                            <p class="text-xs text-slate-500 italic">Nota: Si algún horario o tarifa no figura en las fichas oficiales, te indicaré confirmarlo directamente con el prestador local.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Preguntas rápidas sugeridas -->
+                <div class="bg-white px-4 py-2.5 border-t border-slate-100 flex gap-2 overflow-x-auto">
+                    <button onclick="sendQuickQuestion('¿Qué puedo visitar en Pozuzo?')" class="shrink-0 text-xs bg-petrol-50 hover:bg-petrol-100 text-petrol-900 font-semibold px-3 py-1.5 rounded-full border border-petrol-200 transition">
+                        ¿Qué visitar en Pozuzo?
+                    </button>
+                    <button onclick="sendQuickQuestion('¿Cuánto cuesta la entrada a Catarata Bayoz y Río Tigre?')" class="shrink-0 text-xs bg-petrol-50 hover:bg-petrol-100 text-petrol-900 font-semibold px-3 py-1.5 rounded-full border border-petrol-200 transition">
+                        Entradas a Bayoz y Río Tigre
+                    </button>
+                    <button onclick="sendQuickQuestion('¿Qué platos típicos recomiendas en el circuito?')" class="shrink-0 text-xs bg-petrol-50 hover:bg-petrol-100 text-petrol-900 font-semibold px-3 py-1.5 rounded-full border border-petrol-200 transition">
+                        Gastronomía típica
+                    </button>
+                    <button onclick="sendQuickQuestion('¿Qué opciones de accesibilidad hay para adultos mayores?')" class="shrink-0 text-xs bg-petrol-50 hover:bg-petrol-100 text-petrol-900 font-semibold px-3 py-1.5 rounded-full border border-petrol-200 transition">
+                        Accesibilidad y rutas fáciles
+                    </button>
+                </div>
+
+                <!-- Input de consulta -->
+                <form onsubmit="handleChatSubmit(event)" class="p-4 bg-white border-t border-slate-200 flex gap-2">
+                    <input type="text" id="chat-input" placeholder="Escribe tu consulta sobre Chanchamayo, Oxapampa o Pozuzo..." required
+                           class="flex-grow p-3.5 rounded-xl border-2 border-slate-200 focus:border-petrol-700 focus:outline-none text-sm">
+                    <button type="submit" class="bg-petrol-700 hover:bg-petrol-800 text-white px-5 rounded-xl font-bold transition flex items-center gap-2 shadow">
+                        <span>Enviar</span> <i class="fa-solid fa-paper-plane"></i>
+                    </button>
+                </form>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- MODAL DE DETALLE DE FICHA OFICIAL MINCETUR (CATÁLOGO EXTENDIDO) -->
+    <div id="detail-modal" class="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-petrol-200 fade-in">
+            <div id="detail-modal-content"></div>
+        </div>
+    </div>
+
+    <!-- MODAL DE PLANES GUARDADOS OFFLINE -->
+    <div id="saved-modal" class="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-xl w-full max-h-[85vh] overflow-y-auto shadow-2xl p-6 border border-petrol-200 fade-in">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-4">
+                <h3 class="text-xl font-extrabold text-petrol-900 flex items-center gap-2">
+                    <i class="fa-solid fa-bookmark text-amberwarm"></i> Planes Guardados (Modo Sin Conexión)
+                </h3>
+                <button onclick="closeSavedPlansModal()" class="text-slate-400 hover:text-slate-700 text-xl p-1">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div id="saved-plans-list" class="space-y-3">
+                <!-- Lista de planes guardados en localStorage -->
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST DE NOTIFICACIÓN (REEMPLAZA ALERT) -->
+    <div id="toast-box" class="fixed bottom-5 right-5 bg-petrol-900 text-white px-5 py-3.5 rounded-2xl shadow-2xl border border-petrol-500 flex items-center gap-3 z-50 translate-y-24 opacity-0 transition-all duration-300">
+        <i class="fa-solid fa-circle-check text-amberwarm text-xl"></i>
+        <span id="toast-message" class="text-sm font-semibold">Acción completada</span>
+    </div>
+
+    <!-- PIE DE PÁGINA -->
+    <footer class="bg-petrol-900 text-petrol-100 py-6 px-4 mt-10 text-center text-xs sm:text-sm">
+        <div class="max-w-6xl mx-auto space-y-2">
+            <p class="font-bold text-white">TurisGo IA • Planificador Inteligente del Circuito Chanchamayo – Oxapampa – Pozuzo</p>
+            <p>Datos referenciales basados en el Inventario Turístico Nacional del MINCETUR (Fichas 852, 7062 y 11196). Proyecto Académico UCV 2026.</p>
+        </div>
+    </footer>
+
+    <!-- LÓGICA DE APLICACIÓN JAVASCRIPT -->
+    <script>
+        // =========================================================================
+        // 1. BASE DE DATOS VERIFICADA DEL CATÁLOGO (CHANCHAMAYO, OXAPAMPA, POZUZO)
+        // =========================================================================
+        const DESTINATIONS_DATA = [
+            {
+                id: 'chanchamayo',
+                province: 'Chanchamayo (Junín)',
+                city: 'La Merced / Perené',
+                title: 'Catarata Bayoz y Ruta del Café',
+                fichaCode: 'MINCETUR - Ficha N.° 852',
+                fichaUrl: 'https://consultasenlinea.mincetur.gob.pe/fichaInventario/index.aspx?cod_Ficha=852',
+                visitors2023: '144,450 visitas nacionales registradas (2023)',
+                coords: [-10.9575, -75.2428],
+                image: 'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=900&q=80',
+                fallbackImg: 'https://placehold.co/800x450/0f766e/ffffff?text=Catarata+Bayoz+Chanchamayo',
+                context: 'Puerta de entrada a la Selva Central del Perú. Destaca por su exuberante bosque tropical, caídas de agua cristalina escalonadas y comunidades nativas Asháninkas, además de ser capital cafetalera.',
+                zones: [
+                    'Catarata Bayoz (3 caídas de agua y pozas naturales)',
+                    'Catarata Velo de la Novia (a pocos metros de Bayoz)',
+                    'Puente Colgante Kimiri y Mirador de la Cruz de Chanchamayo',
+                    'Fincas cafetaleras y procesadoras artesanales en Villa Rica / Perené'
+                ],
+                gastronomy: 'Patarashca de pescado, juane amazónico, tacacho con cecina, trucha frita, café orgánico pasado y helados artesanales de frutas exóticas (cocona, camu camu).',
+                lodging: 'Hospedajes céntricos en La Merced (desde S/ 50/noche) y eco-lodges con piscina en San Ramón y Perené (desde S/ 120/noche).',
+                transport: 'Desde Lima: bus interprovincial (7-8 horas, S/ 50 - S/ 90). Desde La Merced a Bayoz: autos colectivos o tours locales (45 min aprox., S/ 15 - S/ 25 ida y vuelta).',
+                entrance: 'Ingreso referencial Catarata Bayoz: S/ 5.00 adultos / S/ 3.00 niños (confirmar tarifa vigente en boletería comunal).',
+                accessibility: 'Sendero peatonal acondicionado con barandas y escalones de piedra hasta el primer nivel; nivel medio de esfuerzo físico. Se recomienda calzado antideslizante.'
+            },
+            {
+                id: 'oxapampa',
+                province: 'Oxapampa (Pasco)',
+                city: 'Oxapampa',
+                title: 'Catarata Río Tigre y Reserva de Biósfera',
+                fichaCode: 'MINCETUR - Ficha N.° 7062',
+                fichaUrl: 'https://consultasenlinea.mincetur.gob.pe/fichaInventario/index.aspx?cod_Ficha=7062',
+                visitors2023: '8,492 visitas nacionales registradas (2023)',
+                coords: [-10.5841, -75.4055],
+                image: 'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=900&q=80',
+                fallbackImg: 'https://placehold.co/800x450/065f5b/ffffff?text=Catarata+Rio+Tigre+Oxapampa',
+                context: 'Integrante de la Reserva de Biósfera Oxapampa-Asháninka-Yánesha. Combina bosques de neblina con arquitectura tradicional de madera de estilo tirolés-austriaco y tradición ganadera.',
+                zones: [
+                    'Catarata Río Tigre (caída de agua de 29 metros rodeada de vegetación)',
+                    'Plaza de Armas de Oxapampa e Iglesia Santa Rosa',
+                    'Manantial de la Virgen y Tunqui Cueva (formaciones calcáreas)',
+                    'Plantas lecheras y queserías artesanales (Floralp y productores locales)'
+                ],
+                gastronomy: 'Parrilladas oxapampinas (carnes ahumadas y chorizos artesanales), sopas típicas, quesos madurados, yogurt natural, miel de abeja y mermeladas de aguaymanto.',
+                lodging: 'Cabañas rústicas de madera, hostales familiares y hoteles campestres alrededor de la Plaza Principal (desde S/ 65 a S/ 180/noche).',
+                transport: 'Desde La Merced a Oxapampa: autos colectivos o minivans (2 horas aprox., S/ 25 - S/ 35). Hacia Río Tigre: mototaxi o auto local (20 min, S/ 10 - S/ 15).',
+                entrance: 'Ingreso referencial Catarata Río Tigre: S/ 5.00 por persona. Tunqui Cueva: S/ 5.00.',
+                accessibility: 'Plaza Principal y plantas lácteas 100% accesibles en vehículo y silla de ruedas. Acceso a Catarata Río Tigre requiere caminata de 15 min por sendero rural.'
+            },
+            {
+                id: 'pozuzo',
+                province: 'Oxapampa (Pasco)',
+                city: 'Pozuzo',
+                title: 'Plaza Los Colonos y Cultura Austro-Alemana',
+                fichaCode: 'MINCETUR - Ficha N.° 11196',
+                fichaUrl: 'https://consultasenlinea.mincetur.gob.pe/fichaInventario/index.aspx?cod_Ficha=11196',
+                visitors2023: 'Trayecto desde Oxapampa: 76.3 km (~2h en auto)',
+                coords: [-10.0683, -75.5519],
+                image: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=900&q=80',
+                fallbackImg: 'https://placehold.co/800x450/044744/ffffff?text=Plaza+Los+Colonos+Pozuzo',
+                context: 'Fundada en 1859 por colonos tiroleses y renanos. Es la única colonia austro-alemana en el mundo, conservando sus danzas, arquitectura, idioma y tradiciones en medio de la selva alta.',
+                zones: [
+                    'Plaza Temática Los Colonos y Monumento al Padre José Egg',
+                    'Museo Francisco Schafferer (historia de la inmigración de 1859)',
+                    'Puente Colgante Emperador Guillermo I sobre el río Huancabamba',
+                    'Pozas de Agua Salada de Chancarizo (aguas turquesas naturales)'
+                ],
+                gastronomy: 'Salchichas artesanales con chucrut, Wiener Schnitzel, albóndigas tirolesas, strudel de manzana o plátano, cerveza artesanal local y café de altura.',
+                lodging: 'Hospedajes típicos con arquitectura bávara-tirolesa en La Colonia y Prusia (desde S/ 60 a S/ 160/noche).',
+                transport: 'Desde Oxapampa a Pozuzo: 76.3 km por carretera afirmada/asfaltada (2 a 2.5 horas en auto colectivo, S/ 30 - S/ 45 por tramo). Verificar estado de vía en época de lluvias.',
+                entrance: 'Plaza Los Colonos y Puente Guillermo I: Ingreso libre. Museo Schafferer: S/ 5.00 referencial. Pozas de Agua Salada: S/ 10.00 referencial.',
+                accessibility: 'La Plaza Los Colonos, el Barrio Prusia y restaurantes céntricos cuentan con veredas amplias y acceso plano ideal para familias y adultos mayores.'
+            }
+        ];
+
+        // =========================================================================
+        // 2. ESTADO GLOBAL DE LA APLICACIÓN
+        // =========================================================================
+        let appState = {
+            currentScreen: 'bienvenida',
+            origin: 'La Merced (Chanchamayo)',
+            days: 4,
+            budget: 650,
+            travelers: 2,
+            interests: ['Naturaleza', 'Cultura', 'Gastronomía'],
+            accessibilityPriority: false,
+            largeText: false,
+            highContrast: false,
+            mapInstance: null,
+            savedPlans: JSON.parse(localStorage.getItem('turisgo_saved_plans') || '[]')
+        };
+
+        // =========================================================================
+        // 3. INICIALIZACIÓN AL CARGAR LA PÁGINA
+        // =========================================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            renderCatalog('all');
+            renderDefaultItinerary();
+            updateSavedCount();
+            initNetworkListener();
+        });
+
+        // Monitor de conexión offline/online
+        function initNetworkListener() {
+            const statusEl = document.getElementById('offline-status');
+            window.addEventListener('online', () => {
+                statusEl.textContent = 'Modo Conectado • Catálogo MINCETUR Verificado';
+            });
+            window.addEventListener('offline', () => {
+                statusEl.textContent = 'Modo Sin Conexión • Planes Guardados Disponibles';
+                showToast('Sin internet: puedes consultar tus planes guardados y el catálogo.');
+            });
+        }
+
+        // =========================================================================
+        // 4. NAVEGACIÓN ENTRE LAS 6 PANTALLAS
+        // =========================================================================
+        function navigateTo(screenId) {
+            appState.currentScreen = screenId;
+            // Ocultar todas las pantallas
+            document.querySelectorAll('.screen-section').forEach(sec => sec.classList.add('hidden'));
+            // Mostrar pantalla seleccionada
+            const target = document.getElementById(`screen-${screenId}`);
+            if (target) target.classList.remove('hidden');
+
+            // Actualizar estado de pestañas
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('tab-active');
+                btn.classList.add('text-petrol-100');
+            });
+            const activeBtn = document.getElementById(`nav-${screenId}`);
+            if (activeBtn) {
+                activeBtn.classList.add('tab-active');
+                activeBtn.classList.remove('text-petrol-100');
+            }
+
+            // Si entramos al catálogo, inicializar/redimensionar mapa Leaflet
+            if (screenId === 'catalogo') {
+                setTimeout(initMap, 150);
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // =========================================================================
+        // 5. ACCESIBILIDAD (TAMAÑO DE TEXTO, ALTO CONTRASTE Y VOZ)
+        // =========================================================================
+        function toggleTextSize() {
+            appState.largeText = !appState.largeText;
+            document.body.classList.toggle('large-text', appState.largeText);
+            showToast(appState.largeText ? 'Tamaño de texto ampliado activado' : 'Tamaño de texto estándar');
+        }
+
+        function toggleContrast() {
+            appState.highContrast = !appState.highContrast;
+            document.body.classList.toggle('high-contrast', appState.highContrast);
+            showToast(appState.highContrast ? 'Modo alto contraste activado' : 'Modo visual estándar');
+        }
+
+        function readCurrentScreen() {
+            if (!('speechSynthesis' in window)) {
+                showToast('Tu navegador no soporta lectura en voz alta.');
+                return;
+            }
+            window.speechSynthesis.cancel();
+            const currentSection = document.getElementById(`screen-${appState.currentScreen}`);
+            const textToRead = currentSection ? currentSection.innerText.slice(0, 600) : 'Bienvenido a TurisGo IA.';
+            const utterance = new SpeechSynthesisUtterance(textToRead);
+            utterance.lang = 'es-PE';
+            utterance.rate = 1.0;
+            window.speechSynthesis.speak(utterance);
+            showToast('Leyendo contenido en voz alta...');
+        }
+
+        // =========================================================================
+        // 6. RENDERIZADO DEL CATÁLOGO Y FICHA DETALLADA MINCETUR
+        // =========================================================================
+        function renderCatalog(filter) {
+            const grid = document.getElementById('catalog-grid');
+            grid.innerHTML = '';
+
+            const filtered = filter === 'all'
+                ? DESTINATIONS_DATA
+                : DESTINATIONS_DATA.filter(d => d.id === filter);
+
+            filtered.forEach(dest => {
+                const card = document.createElement('article');
+                card.className = 'bg-white rounded-3xl shadow-md border border-petrol-100 overflow-hidden flex flex-col justify-between hover:shadow-xl transition';
+                card.innerHTML = `
+                    <div>
+                        <div class="relative h-52 bg-petrol-900">
+                            <img src="${dest.image}" onerror="this.src='${dest.fallbackImg}'" alt="${dest.title}" class="w-full h-full object-cover">
+                            <span class="absolute top-3 left-3 bg-petrol-900/90 text-amberwarm text-xs font-bold px-3 py-1 rounded-full">
+                                ${dest.province}
+                            </span>
+                            <span class="absolute bottom-3 right-3 bg-white/95 text-petrol-900 text-xs font-bold px-2.5 py-1 rounded-lg shadow">
+                                ${dest.fichaCode}
+                            </span>
+                        </div>
+                        <div class="p-5">
+                            <h3 class="text-xl font-extrabold text-petrol-900">${dest.title}</h3>
+                            <p class="text-xs text-petrol-700 font-semibold mt-0.5 mb-3">
+                                <i class="fa-solid fa-chart-line"></i> ${dest.visitors2023}
+                            </p>
+                            <p class="text-sm text-slate-600 leading-relaxed mb-4">
+                                ${dest.context}
+                            </p>
+                            <!-- Resumen rápido de atributos -->
+                            <div class="space-y-2 text-xs text-slate-700 bg-petrol-50/70 p-3.5 rounded-2xl border border-petrol-100">
+                                <p><strong><i class="fa-solid fa-utensils text-petrol-700 w-4"></i> Gastronomía:</strong> ${dest.gastronomy.slice(0, 75)}...</p>
+                                <p><strong><i class="fa-solid fa-ticket text-petrol-700 w-4"></i> Entrada:</strong> ${dest.entrance.slice(0, 65)}...</p>
+                                <p><strong><i class="fa-solid fa-wheelchair text-petrol-700 w-4"></i> Accesibilidad:</strong> ${dest.accessibility.slice(0, 65)}...</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="p-5 pt-0 flex flex-col gap-2">
+                        <button onclick="openDestinationDetail('${dest.id}')" class="w-full bg-petrol-700 hover:bg-petrol-800 text-white font-bold py-3 rounded-xl transition flex items-center justify-center gap-2 shadow">
+                            <i class="fa-solid fa-file-lines"></i> <span>Ver Ficha Completa y Servicios</span>
+                        </button>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function filterCatalog(filter) {
+            document.querySelectorAll('.cat-filter-btn').forEach(btn => {
+                btn.classList.remove('bg-petrol-700', 'text-white', 'shadow');
+                btn.classList.add('bg-petrol-50', 'text-petrol-900');
+            });
+            event.target.classList.remove('bg-petrol-50', 'text-petrol-900');
+            event.target.classList.add('bg-petrol-700', 'text-white', 'shadow');
+            renderCatalog(filter);
+        }
+
+        function openDestinationDetail(destId) {
+            const dest = DESTINATIONS_DATA.find(d => d.id === destId);
+            if (!dest) return;
+
+            const modal = document.getElementById('detail-modal');
+            const content = document.getElementById('detail-modal-content');
+            content.innerHTML = `
+                <div class="relative h-56 bg-petrol-900">
+                    <img src="${dest.image}" onerror="this.src='${dest.fallbackImg}'" alt="${dest.title}" class="w-full h-full object-cover">
+                    <button onclick="closeDetailModal()" class="absolute top-4 right-4 bg-white text-petrol-900 w-10 h-10 rounded-full font-bold shadow-lg flex items-center justify-center hover:bg-amberwarm transition">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                    <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-petrol-900 to-transparent p-5 text-white">
+                        <span class="bg-amberwarm text-petrol-900 text-xs font-extrabold px-2.5 py-0.5 rounded-full">${dest.fichaCode}</span>
+                        <h3 class="text-2xl font-extrabold mt-1">${dest.title}</h3>
+                        <p class="text-xs text-petrol-100">${dest.province} • ${dest.city}</p>
+                    </div>
+                </div>
+                <div class="p-6 space-y-4 text-sm text-slate-700">
+                    <div>
+                        <h4 class="font-extrabold text-petrol-900 text-base mb-1"><i class="fa-solid fa-book text-petrol-700 mr-1"></i> Contexto del Lugar</h4>
+                        <p>${dest.context}</p>
+                    </div>
+                    <div class="bg-petrol-50 p-4 rounded-2xl border border-petrol-100">
+                        <h4 class="font-extrabold text-petrol-900 text-base mb-2"><i class="fa-solid fa-map-pin text-petrol-700 mr-1"></i> Zonas Turísticas Destacadas</h4>
+                        <ul class="list-disc pl-5 space-y-1">
+                            ${dest.zones.map(z => `<li>${z}</li>`).join('')}
+                        </ul>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                            <h5 class="font-bold text-petrol-900 mb-1"><i class="fa-solid fa-utensils text-petrol-700"></i> Gastronomía</h5>
+                            <p class="text-xs leading-relaxed">${dest.gastronomy}</p>
+                        </div>
+                        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                            <h5 class="font-bold text-petrol-900 mb-1"><i class="fa-solid fa-bed text-petrol-700"></i> Hospedaje</h5>
+                            <p class="text-xs leading-relaxed">${dest.lodging}</p>
+                        </div>
+                        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                            <h5 class="font-bold text-petrol-900 mb-1"><i class="fa-solid fa-bus text-petrol-700"></i> Pasajes y Acceso</h5>
+                            <p class="text-xs leading-relaxed">${dest.transport}</p>
+                        </div>
+                        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                            <h5 class="font-bold text-petrol-900 mb-1"><i class="fa-solid fa-ticket text-petrol-700"></i> Tarifas de Entrada</h5>
+                            <p class="text-xs leading-relaxed">${dest.entrance}</p>
+                        </div>
+                    </div>
+                    <div class="bg-emerald-50 p-3.5 rounded-xl border border-emerald-200">
+                        <h5 class="font-bold text-emerald-900 mb-1"><i class="fa-solid fa-wheelchair"></i> Condiciones de Accesibilidad</h5>
+                        <p class="text-xs text-emerald-900">${dest.accessibility}</p>
+                    </div>
+                    <div class="flex flex-col sm:flex-row gap-3 pt-2">
+                        <a href="${dest.fichaUrl}" target="_blank" rel="noopener noreferrer" class="flex-1 bg-petrol-700 hover:bg-petrol-800 text-white font-bold py-3 px-4 rounded-xl text-center transition">
+                            <i class="fa-solid fa-arrow-up-right-from-square mr-1"></i> Consultar Ficha Oficial MINCETUR
+                        </a>
+                        <button onclick="closeDetailModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold py-3 px-6 rounded-xl transition">
+                            Cerrar
+                        </button>
+                    </div>
+                </div>
+            `;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeDetailModal() {
+            const modal = document.getElementById('detail-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // =========================================================================
+        // 7. MAPA INTERACTIVO LEAFLET (SELVA CENTRAL)
+        // =========================================================================
+        function initMap() {
+            if (appState.mapInstance) {
+                appState.mapInstance.invalidateSize();
+                return;
+            }
+            const map = L.map('map-container').setView([-10.55, -75.40], 8);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap • TurisGo IA Selva Central'
+            }).addTo(map);
+
+            const routePoints = [];
+            DESTINATIONS_DATA.forEach(dest => {
+                routePoints.push(dest.coords);
+                L.marker(dest.coords)
+                    .addTo(map)
+                    .bindPopup(`
+                        <div style="font-family: Inter, sans-serif;">
+                            <strong style="color:#065f5b;">${dest.title}</strong><br>
+                            <span style="font-size:12px;">${dest.province}</span><br>
+                            <small>${dest.fichaCode}</small>
+                        </div>
+                    `);
+            });
+
+            // Trazar línea del circuito Chanchamayo -> Oxapampa -> Pozuzo
+            L.polyline(routePoints, {
+                color: '#065f5b',
+                weight: 4,
+                dashArray: '8, 8'
+            }).addTo(map);
+
+            appState.mapInstance = map;
+        }
+
+        function focusMapLocation(lat, lng, label) {
+            if (!appState.mapInstance) initMap();
+            appState.mapInstance.setView([lat, lng], 12);
+            showToast(`Ubicando en el mapa: ${label}`);
+        }
+
+        // =========================================================================
+        // 8. GENERADOR DE ITINERARIO PERSONALIZADO Y PRESUPUESTO
+        // =========================================================================
+        function generateItinerary(e) {
+            if (e) e.preventDefault();
+            appState.origin = document.getElementById('pref-origin').value;
+            appState.days = parseInt(document.getElementById('pref-days').value, 10);
+            appState.budget = parseFloat(document.getElementById('pref-budget').value) || 650;
+            appState.travelers = parseInt(document.getElementById('pref-travelers').value, 10);
+            appState.accessibilityPriority = document.getElementById('pref-accessibility').checked;
+
+            const checkedInterests = Array.from(document.querySelectorAll('input[name="interest"]:checked')).map(cb => cb.value);
+            appState.interests = checkedInterests.length ? checkedInterests : ['Naturaleza', 'Cultura'];
+
+            renderDefaultItinerary();
+            adjustBudgetToDays();
+            showToast('¡Ruta personalizada generada según tus preferencias!');
+            navigateTo('itinerario');
+        }
+
+        function renderDefaultItinerary() {
+            const subtitle = document.getElementById('itinerary-summary-subtitle');
+            subtitle.textContent = `Salida desde ${appState.origin} • ${appState.days} días • ${appState.travelers} viajero(s) • Intereses: ${appState.interests.join(', ')}`;
+
+            const timeline = document.getElementById('itinerary-timeline');
+            const daysPlan = [
+                {
+                    day: 'Día 1',
+                    place: 'Chanchamayo (La Merced y Catarata Bayoz)',
+                    ficha: 'Ficha MINCETUR 852',
+                    activities: appState.accessibilityPriority
+                        ? 'Llegada a La Merced, visita accesible al Mirador de la Cruz, degustación en finca cafetalera y primer nivel de Catarata Bayoz con barandas.'
+                        : 'Recepción en La Merced, excursión a Catarata Bayoz y Velo de la Novia, recorrido por el Puente Kimiri y ruta del café.',
+                    food: 'Almuerzo amazónico: Patarashca o tacacho con cecina.',
+                    costRef: 'Entrada ref. S/ 5.00 • Traslado local S/ 20.00'
+                },
+                {
+                    day: 'Día 2',
+                    place: 'Oxapampa (Catarata Río Tigre y Reserva de Biósfera)',
+                    ficha: 'Ficha MINCETUR 7062',
+                    activities: 'Traslado panorámico hacia Oxapampa (2h). Visita a la Plaza Principal, Iglesia Santa Rosa, planta láctea artesanal y Catarata Río Tigre.',
+                    food: 'Parrillada oxapampina con chorizos artesanales y quesos locales.',
+                    costRef: 'Pasaje S/ 30.00 • Entrada Río Tigre S/ 5.00'
+                },
+                {
+                    day: 'Día 3',
+                    place: 'Pozuzo (Plaza Los Colonos y Cultura Austro-Alemana)',
+                    ficha: 'Ficha MINCETUR 11196',
+                    activities: 'Viaje hacia Pozuzo (76.3 km, ~2h). Recorrido por Plaza Los Colonos, Museo Schafferer, Puente Colgante Guillermo I y Pozas de Agua Salada.',
+                    food: 'Gastronomía tirolesa: Salchichas con chucrut y strudel artesanal.',
+                    costRef: 'Pasaje ida/vuelta S/ 65.00 • Museo S/ 5.00'
+                }
+            ];
+
+            if (appState.days >= 4) {
+                daysPlan.push({
+                    day: 'Día 4',
+                    place: `Retorno hacia ${appState.origin} y cierre del circuito`,
+                    ficha: 'Cierre de Circuito',
+                    activities: 'Mañana libre para compras de café tostado, miel y artesanías locales. Traslado de retorno coordinado.',
+                    food: 'Desayuno regional con café pasado de Chanchamayo.',
+                    costRef: 'Confirmar horario de retorno con transportista local'
+                });
+            }
+
+            if (appState.days === 5) {
+                daysPlan.splice(3, 0, {
+                    day: 'Día 4 (Extra)',
+                    place: 'Prusia y Senderos Ecológicos de Pozuzo',
+                    ficha: 'Extensión Cultural',
+                    activities: 'Caminata suave por el Barrio Prusia, visita a talleres de artesanía en madera y descanso en eco-lodge.',
+                    food: 'Cerveza artesanal pozucina y platos típicos.',
+                    costRef: 'Actividades libres / consumo local'
+                });
+                daysPlan[4].day = 'Día 5';
+            }
+
+            timeline.innerHTML = daysPlan.map(item => `
+                <div class="relative pl-8 border-l-4 border-petrol-700 pb-2">
+                    <div class="absolute -left-3.5 top-0 w-6 h-6 rounded-full bg-amberwarm border-4 border-petrol-700"></div>
+                    <div class="bg-petrol-50/60 p-5 rounded-2xl border border-petrol-100">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                            <span class="bg-petrol-700 text-white text-xs font-extrabold px-3 py-1 rounded-full">${item.day}</span>
+                            <span class="text-xs font-bold text-petrol-700 bg-white px-2.5 py-1 rounded-lg border border-petrol-200">${item.ficha}</span>
+                        </div>
+                        <h3 class="text-lg font-extrabold text-petrol-900">${item.place}</h3>
+                        <p class="text-sm text-slate-700 mt-1.5">${item.activities}</p>
+                        <div class="mt-3 pt-3 border-t border-petrol-100 flex flex-col sm:flex-row sm:justify-between gap-2 text-xs text-slate-600">
+                            <span><i class="fa-solid fa-utensils text-petrol-700 mr-1"></i> <strong>Gastronomía:</strong> ${item.food}</span>
+                            <span class="font-semibold text-petrol-900"><i class="fa-solid fa-coins text-amber-600 mr-1"></i> ${item.costRef}</span>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function adjustBudgetToDays() {
+            const factor = appState.days / 4;
+            document.getElementById('cost-transporte').value = Math.round(200 * factor);
+            document.getElementById('cost-hospedaje').value = Math.round(180 * factor);
+            document.getElementById('cost-comidas').value = Math.round(160 * factor);
+            document.getElementById('cost-entradas').value = 40;
+            document.getElementById('cost-reserva').value = 70;
+            recalculateBudget();
+        }
+
+        function recalculateBudget() {
+            const t = parseFloat(document.getElementById('cost-transporte').value) || 0;
+            const h = parseFloat(document.getElementById('cost-hospedaje').value) || 0;
+            const c = parseFloat(document.getElementById('cost-comidas').value) || 0;
+            const e = parseFloat(document.getElementById('cost-entradas').value) || 0;
+            const r = parseFloat(document.getElementById('cost-reserva').value) || 0;
+
+            const totalPerPerson = t + h + c + e + r;
+            const totalGroup = totalPerPerson * appState.travelers;
+
+            document.getElementById('budget-travelers-badge').textContent = `${appState.travelers} persona(s)`;
+            document.getElementById('group-size-label').textContent = appState.travelers;
+            document.getElementById('total-per-person').textContent = `S/ ${totalPerPerson.toFixed(2)}`;
+            document.getElementById('total-group').textContent = `S/ ${totalGroup.toLocaleString('es-PE', { minimumFractionDigits: 2 })}`;
+
+            const compMsg = document.getElementById('budget-comparison-msg');
+            if (totalPerPerson <= appState.budget) {
+                compMsg.innerHTML = `<i class="fa-solid fa-circle-check"></i> Dentro de tu presupuesto configurado (S/ ${appState.budget})`;
+                compMsg.className = 'text-xs text-emerald-300 mt-1';
+            } else {
+                const diff = totalPerPerson - appState.budget;
+                compMsg.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> Supera en S/ ${diff.toFixed(2)} tu presupuesto inicial (S/ ${appState.budget})`;
+                compMsg.className = 'text-xs text-amberwarm mt-1 font-bold';
+            }
+        }
+
+        // =========================================================================
+        // 9. GUARDADO DE ITINERARIOS SIN CONEXIÓN (LOCALSTORAGE)
+        // =========================================================================
+        function saveCurrentPlan() {
+            const newPlan = {
+                id: Date.now(),
+                date: new Date().toLocaleDateString('es-PE'),
+                origin: appState.origin,
+                days: appState.days,
+                travelers: appState.travelers,
+                totalPerPerson: document.getElementById('total-per-person').textContent
+            };
+            appState.savedPlans.unshift(newPlan);
+            localStorage.setItem('turisgo_saved_plans', JSON.stringify(appState.savedPlans));
+            updateSavedCount();
+            showToast('Itinerario guardado en tu dispositivo para consulta sin internet.');
+        }
+
+        function updateSavedCount() {
+            document.getElementById('saved-count').textContent = appState.savedPlans.length;
+        }
+
+        function openSavedPlansModal() {
+            const list = document.getElementById('saved-plans-list');
+            if (appState.savedPlans.length === 0) {
+                list.innerHTML = `
+                    <div class="text-center py-8 text-slate-500">
+                        <i class="fa-solid fa-folder-open text-4xl mb-2 text-petrol-200"></i>
+                        <p class="font-semibold">Aún no tienes itinerarios guardados.</p>
+                        <p class="text-xs mt-1">Genera tu ruta y presiona "Guardar Plan Sin Conexión".</p>
+                    </div>
+                `;
+            } else {
+                list.innerHTML = appState.savedPlans.map(plan => `
+                    <div class="p-4 rounded-2xl bg-petrol-50 border border-petrol-200 flex items-center justify-between gap-3">
+                        <div>
+                            <p class="font-extrabold text-petrol-900 text-sm">Circuito ${plan.days} días desde ${plan.origin}</p>
+                            <p class="text-xs text-slate-600">Guardado: ${plan.date} • ${plan.travelers} viajero(s) • Est: <strong>${plan.totalPerPerson}</strong></p>
+                        </div>
+                        <button onclick="deleteSavedPlan(${plan.id})" class="text-red-600 hover:bg-red-50 p-2 rounded-lg" title="Eliminar plan">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>
+                `).join('');
+            }
+            const modal = document.getElementById('saved-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function deleteSavedPlan(id) {
+            appState.savedPlans = appState.savedPlans.filter(p => p.id !== id);
+            localStorage.setItem('turisgo_saved_plans', JSON.stringify(appState.savedPlans));
+            updateSavedCount();
+            openSavedPlansModal();
+            showToast('Plan eliminado.');
+        }
+
+        function closeSavedPlansModal() {
+            const modal = document.getElementById('saved-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // =========================================================================
+        // 10. ASISTENTE VIRTUAL TURÍSTICO IA (BASADO EN CATÁLOGO VERIFICADO)
+        // =========================================================================
+        function sendQuickQuestion(question) {
+            document.getElementById('chat-input').value = question;
+            handleChatSubmit(new Event('submit'));
+        }
+
+        function handleChatSubmit(e) {
+            e.preventDefault();
+            const input = document.getElementById('chat-input');
+            const query = input.value.trim();
+            if (!query) return;
+
+            appendMessage('user', query);
+            input.value = '';
+
+            setTimeout(() => {
+                const reply = generateResponsibleAIReply(query);
+                appendMessage('ai', reply);
+            }, 350);
+        }
+
+        function appendMessage(sender, htmlContent) {
+            const container = document.getElementById('chat-messages');
+            const wrapper = document.createElement('div');
+            if (sender === 'user') {
+                wrapper.className = 'flex justify-end';
+                wrapper.innerHTML = `
+                    <div class="bg-petrol-700 text-white p-3.5 rounded-2xl rounded-tr-none shadow-sm max-w-md text-sm">
+                        ${htmlContent}
+                    </div>
+                `;
+            } else {
+                wrapper.className = 'flex items-start gap-3';
+                wrapper.innerHTML = `
+                    <div class="w-9 h-9 rounded-full bg-petrol-700 text-white flex items-center justify-center shrink-0 mt-1">
+                        <i class="fa-solid fa-robot text-sm"></i>
+                    </div>
+                    <div class="bg-white p-4 rounded-2xl rounded-tl-none shadow-sm border border-slate-200 max-w-xl text-sm text-slate-700 space-y-2">
+                        ${htmlContent}
+                    </div>
+                `;
+            }
+            container.appendChild(wrapper);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function generateResponsibleAIReply(query) {
+            const q = query.toLowerCase();
+
+            if (q.includes('pozuzo')) {
+                return `
+                    <p>En <strong>Pozuzo</strong> (Ficha MINCETUR N.° 11196) te recomiendo visitar:</p>
+                    <ul class="list-disc pl-5 space-y-1">
+                        <li><strong>Plaza Temática Los Colonos</strong> (ingreso libre) y el <strong>Museo Francisco Schafferer</strong> (S/ 5.00 referencial).</li>
+                        <li><strong>Puente Colgante Emperador Guillermo I</strong> y las <strong>Pozas de Agua Salada</strong>.</li>
+                        <li><strong>Gastronomía:</strong> Salchichas artesanales con chucrut y strudel.</li>
+                    </ul>
+                    <p class="text-xs text-petrol-700 font-semibold">Distancia desde Oxapampa: 76.3 km (~2 horas en automóvil). Confirmar estado de vía antes de salir.</p>
+                `;
+            }
+            if (q.includes('bayoz') || q.includes('chanchamayo') || q.includes('tigre') || q.includes('entrada')) {
+                return `
+                    <p>Según las fichas oficiales del inventario MINCETUR:</p>
+                    <ul class="list-disc pl-5 space-y-1">
+                        <li><strong>Catarata Bayoz (Chanchamayo - Ficha 852):</strong> Entrada referencial S/ 5.00 adultos y S/ 3.00 niños. Registró 144,450 visitas en 2023.</li>
+                        <li><strong>Catarata Río Tigre (Oxapampa - Ficha 7062):</strong> Entrada referencial S/ 5.00 por persona.</li>
+                    </ul>
+                    <p class="text-xs text-slate-500">Nota: Las tarifas pueden actualizarse en boletería local según temporada.</p>
+                `;
+            }
+            if (q.includes('comida') || q.includes('gastronom') || q.includes('plato')) {
+                return `
+                    <p>El circuito ofrece tres experiencias gastronómicas únicas:</p>
+                    <ul class="list-disc pl-5 space-y-1">
+                        <li><strong>Chanchamayo:</strong> Patarashca, juane amazónico, tacacho con cecina y café orgánico.</li>
+                        <li><strong>Oxapampa:</strong> Parrilladas oxapampinas, quesos madurados y lácteos artesanales.</li>
+                        <li><strong>Pozuzo:</strong> Salchichas tirolesas con chucrut, Wiener Schnitzel y strudel.</li>
+                    </ul>
+                `;
+            }
+            if (q.includes('accesib') || q.includes('mayor') || q.includes('silla')) {
+                return `
+                    <p>Para viajeros que requieren <strong>accesibilidad física</strong> o rutas de bajo esfuerzo:</p>
+                    <ul class="list-disc pl-5 space-y-1">
+                        <li><strong>Pozuzo:</strong> La Plaza Los Colonos y el Barrio Prusia tienen veredas planas y amplio acceso.</li>
+                        <li><strong>Oxapampa:</strong> La Plaza Principal y plantas lácteas permiten ingreso directo en vehículo.</li>
+                        <li><strong>Chanchamayo:</strong> El primer nivel de Catarata Bayoz cuenta con barandas de apoyo.</li>
+                    </ul>
+                `;
+            }
+            return `
+                <p>De acuerdo con nuestro catálogo verificado del circuito <strong>Chanchamayo – Oxapampa – Pozuzo</strong>, puedo darte detalles exactos sobre atractivos MINCETUR (Fichas 852, 7062 y 11196), pasajes, hospedaje, entradas y accesibilidad.</p>
+                <p class="text-xs text-slate-500">Si necesitas disponibilidad exacta en tiempo real de un hospedaje o transporte, te sugiero confirmarlo directamente con el prestador local.</p>
+            `;
+        }
+
+        // =========================================================================
+        // 11. UTILIDAD DE NOTIFICACIONES (TOAST)
+        // =========================================================================
+        function showToast(msg) {
+            const toast = document.getElementById('toast-box');
+            document.getElementById('toast-message').textContent = msg;
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-24', 'opacity-0');
+            }, 3200);
+        }
+    </script>
+</body>
+</html>
